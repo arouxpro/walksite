@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { depthSorter, readScene } from '../public/viewer.js';
+import { depthSorter, readScene, cameraPath } from '../public/viewer.js';
 
 const fields = 'x y z nx f_dc_0 f_dc_1 f_dc_2 f_rest_0 opacity scale_0 scale_1 scale_2 rot_0 rot_1 rot_2 rot_3'.split(' ');
 
@@ -60,4 +60,64 @@ test('rejects short, oversized and incompatible scans before rendering', async (
   await assert.rejects(load(scene(1).subarray(0,-1)), /Incomplete/);
   await assert.rejects(load(scene(1).toString('latin1').replace('vertex 1','vertex 999999999')), /under 2 GB/);
   await assert.rejects(load(scene(1).toString('latin1').replace('f_dc_0','red')), /standard 3D Gaussian/);
+});
+
+const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
+function room(transform = p=>p) {
+  const data = [];
+  const point=(x,y,z)=>data.push(...transform([x,y,z]),0,0,0,0,0,0,0,1,0);
+  for(let x=-10;x<=10;x++){
+    for(let y=0;y<=10;y++) point(x/5,y/4,-5);
+    for(let z=-25;z<=25;z++) point(x/5,0,z/5);
+  }
+  for(let z=-25;z<=25;z++){
+    for(let y=0;y<=10;y++){
+      point(-2,y/4,z/5);
+      point(2,y/4,z/5);
+    }
+  }
+  // A few stray points must not set the travel distance.
+  point(1000,3000,8000);
+  point(-4000,-500,-800);
+  return {data:new Float32Array(data),used:data.length/12};
+}
+
+test('walkthrough starts inside the open end and eases towards the room center',()=>{
+  const path=cameraPath(room());
+  const a=path(0),b=path(.5),c=path(1);
+  assert.ok(a.eye[2]>2 && a.eye[2]<5);
+  assert.ok(c.eye[2]>0 && c.eye[2]<1.5);
+  assert.ok(a.forward[2]<-.95);
+  assert.ok(Math.abs(a.eye[0])<1.5);
+  assert.ok(a.eye[1]>1 && a.eye[1]<1.7);
+  assert.deepEqual(a,path(-1));
+  assert.deepEqual(c,path(3));
+  assert.ok(a.eye[2]>b.eye[2] && b.eye[2]>c.eye[2]);
+  assert.ok(a.eye[2]-path(.02).eye[2]<.01);
+  assert.deepEqual(a.forward,c.forward);
+});
+
+test('camera follows a rotated room, supports scan axes and keeps a level basis',()=>{
+  for(const [transform,axis,sign] of [
+    [([x,y,z])=>[z,y,-x],1,1],
+    [([x,y,z])=>[x,-y,-z],1,-1],
+    [([x,y,z])=>[x,-z,y],2,1],
+  ]){
+    const path=cameraPath(room(transform));
+    assert.equal(path(0).up[axis],sign);
+    const {eye,forward,right,up}=path(.6,.3,-.15);
+    assert.deepEqual(eye,path(.6).eye);
+    for(const [a,b] of [[forward,right],[right,up],[up,forward]]){
+      assert.ok(Math.abs(dot(a,b))<1e-8);
+      assert.ok(Math.abs(dot(a,a)-1)<1e-8);
+    }
+  }
+});
+
+test('a planar capture keeps the camera in front of the scan',()=>{
+  const r=room(([x,y])=>[x,y,0]);
+  const path=cameraPath(r);
+  assert.ok(path(0).eye[2]>path(1).eye[2]);
+  assert.ok(path(1).eye[2]>1);
+  assert.equal(path(.5).forward[2],-1);
 });

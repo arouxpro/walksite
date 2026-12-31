@@ -78,3 +78,35 @@ test('upload to silent website export preserves the video, omits originals and s
   await call('/api/job/'+job.id,{method:'DELETE',headers:{'X-Walksite':'1'}});
   assert.equal((await call(path)).status,404);
 });
+
+test('the demo launches the 3D room inline and includes the same trip as a fallback',async t=>{
+  const {call,root}=await local(t);
+  const preview=renderSite(sample,'');
+  assert.match(preview,/id="world"/);
+  assert.match(preview,/function trattoria\(/);
+  assert.match(preview,/id="position"/);
+  assert.match(preview,/data-src="\/sample\/walk\.mp4"/);
+  assert.doesNotMatch(preview,/class="slide/);
+  const file=await call('/sample/walk.mp4',{headers:{Range:'bytes=0-15'}});
+  assert.equal(file.status,206);
+  assert.equal(file.headers.get('content-type'),'video/mp4');
+  assert.equal(Buffer.from(await file.arrayBuffer()).toString('ascii',4,8),'ftyp');
+  const archive=await call('/api/export',post(JSON.stringify(sample)));
+  const path=join(root,'tour.zip');
+  await writeFile(path,Buffer.from(await archive.arrayBuffer()));
+  const names=execFileSync('unzip',['-Z1',path],{encoding:'utf8'}).trim().split('\n');
+  for(const asset of ['arrival.jpg','walk.mp4','bar.jpg','room.jpg','street.jpg','surfaces.jpg'])
+    assert.ok(names.includes('assets/'+asset),asset);
+});
+
+test('a client scan starts on the page with a local video fallback and free navigation',()=>{
+  const detail={...sample,name:'Example',video:'a'.repeat(32),scene:'b'.repeat(32)};
+  for(const exporting of [false,true]){
+    const html=renderSite(detail,'',exporting);
+    assert.ok(html.includes(exporting?'./assets/scene.ply':'/media/'+detail.scene+'/scene.ply'));
+    assert.ok(html.includes(exporting?'./assets/hero.mp4':'/media/'+detail.video+'/hero.mp4'));
+    assert.match(html,/mountWalkthrough\(world,scene/);
+    assert.match(html,/id="tour"/);
+    assert.doesNotMatch(html,/function trattoria\(|LUMA|walk\.mp4/);
+  }
+});
