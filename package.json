@@ -1,0 +1,14 @@
+{
+  "name": "walksite",
+  "version": "1.0.0",
+  "description": "Turn a phone walkthrough into a restaurant website with a video cover and an optional interactive 3D tour.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.16" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "demo": "node demo.mjs",
+    "pages": "node demo.mjs --pages"
+  }
+}
