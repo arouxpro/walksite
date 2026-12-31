@@ -31,7 +31,7 @@ export function renderSite(input, css, exporting=false) {
   const mark=`<span class="brand">${esc(luma?'Luma':name)}</span><span class="category">${esc(luma?'Trattoria · Firenze':d.category || d.location)}</span>`;
   const cta=`<a class="topCta" href="${esc(href)}" ${target(href)}>${primary}</a>`;
   const gallery=[1,2,3].map(i=>`<img loading="lazy" alt="${esc(name)} — view ${i}" src="${prefix}${i}.jpg">`);
-  const clip=prefix+(demo?'walk.mp4':'hero.mp4');
+  const clip=prefix+(demo?'walk.mp4'+(exporting?'?v=14':''):'hero.mp4');
   const poster=prefix+(demo?'arrival.jpg':'poster.jpg');
   const sampleScene=demo && !scene?trattoria.toString():'null';
   return `<!doctype html>
@@ -131,7 +131,8 @@ function siteBehavior(viewer,scene,base,makeRoom) {
   const clamp=t=>Math.max(0,Math.min(1,t));
   let camera, live=false, playing=!reduced, frame=0, last=0;
   let time=0, yaw=0, pitch=0, slow=0, switching=false;
-  let duration=7600, scrolling=false;
+  let tourDuration=14000;
+  let scrolling=false;
   function controls() {
     slider.value=Math.round(time*1000);
     slider.style.setProperty('--percent',time*100+'%');
@@ -170,7 +171,7 @@ function siteBehavior(viewer,scene,base,makeRoom) {
     if(live){
       const delta=Math.max(0,now-last);
       last=now;
-      seek(time+Math.min(delta,135)/duration);
+      seek(time+Math.min(delta,135)/tourDuration);
       // Keep the same camera move on machines that rasterize WebGL in software.
       if(makeRoom && !switching && video.canPlayType('video/mp4; codecs="avc1.42E01E"')){
         slow=delta>85?slow+1:Math.max(0,slow-.5);
@@ -203,7 +204,10 @@ function siteBehavior(viewer,scene,base,makeRoom) {
       video.src=video.dataset.src;
       video.onloadedmetadata=()=>{
         if(Number.isFinite(video.duration)){
-          duration=video.duration*1000;
+          // Keep a cached sample movie in sync with the 3D camera.
+          // Customer recordings play at the speed chosen by the editor.
+          if(makeRoom)video.playbackRate=video.duration*1000/tourDuration;
+          if(scene)tourDuration=Math.max(tourDuration,video.duration*1000);
           if(!live && time>0)video.currentTime=time*video.duration;
         }
       };
@@ -282,7 +286,7 @@ function siteBehavior(viewer,scene,base,makeRoom) {
         drag.active=true;play(false);
         cover.classList.add('dragging');
       }
-      seek(drag.t+dx/(cover.clientWidth*.7));
+      seek(drag.t+dx/(cover.clientWidth*1.1));
       return;
     }
     if(!live || reduced || e.pointerType!=='mouse' || e.buttons)return;

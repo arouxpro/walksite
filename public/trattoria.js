@@ -330,7 +330,9 @@ export function trattoria(host, base, {onReady,onError}={}) {
     const width=Math.round(w*pixel),height=Math.round(h*pixel);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const t=progress;
+    // Ease the middle of the trip, where the doorway passes closest to the lens.
+    // This re-times the door, camera and sign together and keeps both endpoints.
+    const t=progress+.16*Math.sin(2*Math.PI*progress)/(2*Math.PI);
     const interior=ease(.17,.47,t), arrival=ease(.59,.985,t);
     const step=ease(.01,.925,t);
     const z=-5.26+step*10.42;
@@ -338,7 +340,7 @@ export function trattoria(host, base, {onReady,onError}={}) {
     const y=1.44+.08*(1-step);
     const target=1.06-.13*arrival;
     const halfY=Math.min(.654,.873/ratio)*(1-interior)+Math.min(.872,target/ratio)*interior;
-    const yaw=(-.087*(1-interior)-.417*Math.exp(-Math.pow((t-.587)/.086,2))+.073*Math.exp(-Math.pow((t-.757)/.084,2))+.021*arrival)+pan;
+    const yaw=(-.087*(1-interior)-.38*Math.exp(-Math.pow((t-.587)/.099,2))+.064*Math.exp(-Math.pow((t-.765)/.094,2))+.021*arrival)+pan;
     const pitch=tilt-.021*interior*(1-arrival);
     gl.uniform3f(uniforms.eye,x,y,z);
     gl.uniform4f(uniforms.lens,halfY*ratio,halfY,0,-.18*(1-interior)-.036*arrival);
