@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.walksite/
+dist/
+node_modules/
+.DS_Store
+*.zip
+*.mp4
+*.mov
+*.ply
+*.splat
+*.log
