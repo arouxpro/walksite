@@ -187,6 +187,7 @@ export async function readScene(response, raw, limit, columns, progress = () => 
 
 function framing(data, used) {
     const center = []
+    const extent = []
     let sum = 0
     for (let axis = 0; axis < 3; axis++) {
         const sample = []
@@ -195,9 +196,98 @@ function framing(data, used) {
         const trim = Math.floor(.025 * sample.length)
         const low = sample[trim], high = sample[sample.length-1-trim]
         center.push((low + high) / 2)
+        extent.push((high-low) / 2)
         sum += .25*(high-low)**2
     }
-    return { center, radius: Math.sqrt(sum) || Math.sqrt(data[4] + data[7] + data[9]) * 3 || 1 }
+    return { center, extent, radius: Math.sqrt(sum) || Math.sqrt(data[4] + data[7] + data[9]) * 3 || 1 }
+}
+
+// A standard PLY has no recording poses. Sample the room once, then choose a
+// clear aisle with visible surfaces ahead. Translation alone preserves the
+// depth order of the splats throughout the shot.
+export function cameraPath({ data, used }, bounds = framing(data, used)) {
+    const { center, extent, radius } = bounds
+    const points = []
+    const sampleCount = Math.min(used, 6000)
+    for (let i=0; i<sampleCount; i++) {
+        const offset = Math.floor(i*used/sampleCount)*12
+        const p = center.map((c,k) => data[offset+k]-c)
+        if (p.every((v,k) => Math.abs(v) <= extent[k]*1.14 + radius*.005)) points.push(p)
+    }
+    // Keep Y up by default. Accept a shorter Z axis with a clear floor plane
+    // or a downward coordinate convention when the scan strongly supports it.
+    function planes(k) {
+        let low = 0, high = 0
+        for (const p of points) {
+            if (p[k] < -.91*extent[k]) low++
+            if (p[k] > .91*extent[k]) high++
+        }
+        return [low, high]
+    }
+    const [ex,ey,ez] = extent
+    const vertical = ez < .78*Math.min(ex,ey) && Math.max(...planes(2)) > .12*points.length ? 2 : 1
+    const [floor, ceiling] = planes(vertical)
+    const sign = ceiling > Math.max(3*floor, .14*points.length) ? -1 : 1
+    const depth = 3-vertical, height = extent[vertical]
+    const worldUp = [0,0,0]
+    worldUp[vertical] = sign
+    const cross = ([a,b,c],[d,e,f]) => [b*f-c*e,c*d-a*f,a*e-b*d]
+    const project = (p,v) => p[0]*v[0]+p[depth]*v[depth]
+    let best = -Infinity, ahead, side, travel, lane
+    if (Math.min(ex,extent[depth]) < .055*radius || points.length < 30) {
+        // A facade with almost no depth should be viewed from in front.
+        ahead = [0,0,0]
+        ahead[ex < extent[depth] ? 0 : depth] = -1
+        side = cross(ahead,worldUp)
+        travel = 1.5*radius
+        lane = 0
+    } else {
+        const band = Math.max(.035*radius,.16*height)
+        const travelWeight = Math.max(ex,extent[depth]) > 1.7*Math.min(ex,extent[depth]) ? .18 : .07
+        const coverage = new Uint8Array(2*12*8)
+        function cover(x,y,z,start) {
+            if (z < .07*radius) return
+            const u = Math.floor(x*5/z+6), v = Math.floor(y*6/z+4)
+            if (u>=0 && u<12 && v>=0 && v<8) coverage[start+v*12+u] = 1
+        }
+        for (let i=0; i<24; i++) {
+            const angle = i*Math.PI/12, v = [Math.sin(angle),0,0]
+            v[depth] = -Math.cos(angle)
+            const r = cross(v,worldUp)
+            // Approximate the room's length and width along this bearing.
+            const halfLength = Math.hypot(ex*v[0],extent[depth]*v[depth])
+            const width = Math.hypot(ex*r[0],extent[depth]*r[depth])
+            for (const offset of [0,-.22*width,.22*width]) {
+                coverage.fill(0)
+                let obstructions = 0
+                for (const p of points) {
+                    const z = project(p,v), x = project(p,r)-offset
+                    const y = p[vertical]-sign*height*.04
+                    cover(x,y,z+.78*halfLength,0)
+                    cover(x,y,z+.14*halfLength,96)
+                    if (z > -.87*halfLength && z < .1*halfLength && Math.abs(x) < band &&
+                        Math.abs(y) < band) obstructions++
+                }
+                const score = coverage.reduce((a,b)=>a+b)/coverage.length - 24*obstructions/points.length +
+                    travelWeight*halfLength/radius - .08*Math.abs(offset)/width - i*.00002
+                if (score > best) {
+                    best=score; ahead=v; side=r; travel=halfLength; lane=offset
+                }
+            }
+        }
+    }
+    const flat = best === -Infinity
+    return (t, yaw=0, pitch=0) => {
+        t = Math.max(0, Math.min(1,t))
+        const eased = t*t*(3-2*t)
+        const distance = travel*(flat ? 1.34-.48*eased : .78-.64*eased)
+        const offset = lane + .022*travel*Math.sin(Math.PI*eased)
+        const eye = center.map((c,i) => c - distance*ahead[i] + offset*side[i] + .04*height*worldUp[i])
+        const horizontal = ahead.map((v,i) => v*Math.cos(yaw) + side[i]*Math.sin(yaw))
+        const right = cross(horizontal,worldUp)
+        const forward = horizontal.map((v,i) => v*Math.cos(pitch) + worldUp[i]*Math.sin(pitch))
+        return { eye, forward, right, up:cross(right,forward) }
+    }
 }
 
 // Stable, linear-time back-to-front counting sort with reusable buffers.
@@ -290,6 +380,85 @@ function splatRenderer(gl, { data, used }, columns, { center, radius }) {
         gl.clear(gl.COLOR_BUFFER_BIT)
         gl.drawElementsInstanced(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0, Math.ceil(used/1024))
     }
+}
+
+// The host controls the shot's timeline. Keep the fallback visible until the
+// scan has actually rendered and avoid interrupting the page's touch gestures.
+export function mountWalkthrough(container, url, {onReady, onError}={}) {
+    const controller = new AbortController()
+    const { signal } = controller
+    const canvas = document.createElement('canvas')
+    canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none'
+    canvas.setAttribute('aria-hidden','true')
+    container.append(canvas)
+    let gl, observer, frame = 0, render, path, ready = false
+    let t = 0, yaw = 0, pitch = 0
+    const small = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4
+
+    function destroy() {
+        if (signal.aborted) return
+        controller.abort()
+        observer?.disconnect()
+        cancelAnimationFrame(frame)
+        gl?.getExtension('WEBGL_lose_context')?.loseContext()
+        canvas.remove()
+        render = path = gl = null
+    }
+    function fail(error) {
+        if (signal.aborted) return
+        destroy()
+        onError?.(error)
+    }
+    function draw() {
+        frame = 0
+        const w = canvas.clientWidth, h = canvas.clientHeight
+        if (!w || !h || !render) return
+        try {
+            const scale = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt((small?850000:1800000)/(w*h)))
+            const width = Math.round(w*scale), height = Math.round(h*scale)
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width
+                canvas.height = height
+            }
+            const { eye, forward, right, up } = path(t,yaw,pitch)
+            const focal = Math.max(.5*height, Math.min(.76*height,.52*width))
+            render(eye,right,up,forward,focal)
+            if (!ready) {
+                if (gl.getError()) throw Error('Unable to draw the 3D walkthrough.')
+                ready = true
+                onReady?.()
+            }
+        } catch (error) { fail(error) }
+    }
+    function refresh() {
+        if (render && !frame) frame = requestAnimationFrame(draw)
+    }
+    function seek(time, horizontal=0, vertical=0) {
+        if (t===time && yaw===horizontal && pitch===vertical) return
+        t=time; yaw=horizontal; pitch=vertical
+        refresh()
+    }
+    async function start() {
+        gl = canvas.getContext('webgl2',{ antialias:false, alpha:false, depth:false })
+        if (!gl) throw Error('The 3D walkthrough needs WebGL 2.')
+        canvas.addEventListener('webglcontextlost', () => fail(Error('Graphics interrupted.')), { signal })
+        const response = await fetch(url, { signal })
+        if (!response.ok || !response.body) throw Error('Could not download the scene.')
+        if (signal.aborted) return
+        const size = gl.getParameter(gl.MAX_TEXTURE_SIZE)
+        const columns = Math.min(1024, Math.floor(size/3))
+        const budget = Math.min(columns*size, small ? 275000 : 650000)
+        const scene = await readScene(response, /\.splat(?:$|[?#])/i.test(url), budget, columns)
+        if (signal.aborted) return
+        const bounds = framing(scene.data,scene.used)
+        path = cameraPath(scene,bounds)
+        render = splatRenderer(gl,scene,columns,bounds)
+        observer = new ResizeObserver(refresh)
+        observer.observe(container)
+        draw()
+    }
+    start().catch(fail)
+    return { seek, destroy }
 }
 
 /** Opens an interactive scan and returns a synchronous close function. */

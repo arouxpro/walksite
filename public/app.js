@@ -104,7 +104,7 @@ $('dark').oninput=()=>{current().dark=Number($('dark').value);style();update(fal
 function media(){
   const d=current();
   $('demoLabel').hidden=!!d.video;
-  $('demoLabel').textContent=d.sample?'Sample':'Sample photos';
+  $('demoLabel').textContent=d.scene?'3D scan':'3D demo';
   $('movieInfo').hidden=!d.video;
   $('movieInfo').replaceChildren();
   if(d.video){
@@ -114,8 +114,9 @@ function media(){
   }
   $('dropText').textContent=d.video?'Replace walkthrough':'Upload walkthrough';
   $('add3d').innerHTML=d.scene?'Manage':icon('plus')+'Add';
-  $('footnote').textContent=d.video?(d.scene?'Video + interactive 3D tour':'Walkthrough video · 3 gallery stills'):
-    (d.sample?'Sample site · 5 photos':'Sample photos · Upload a walkthrough to export');
+  $('footnote').textContent=!d.video&&!d.sample?'Upload a walkthrough to export':
+    d.scene?'3D scan · Preview the estimated path':
+    d.video?'Edited MP4 · 3 gallery stills':'3D demo · Scroll or drag to explore';
 }
 function switchTo(index){
   active=index;
@@ -238,7 +239,7 @@ async function upload(file,kind){
       }
       if(state.status==='error')throw new Error((state.video?'Video ready. ':'')+state.message);
       if(state.status==='ready'){
-        toast(state.scene?'Interactive tour ready':current().name?'Your walkthrough is ready':'Walkthrough ready. Add your business name.');
+        toast(state.scene?'3D walkthrough ready. Preview the camera path.':current().name?'Your walkthrough is ready':'Walkthrough ready. Add your business name.');
         if(!current().name)$('name').focus();
         return;
       }
@@ -301,8 +302,8 @@ $('export').onclick=async()=>{
       if(!(await fetch(url,{method:'HEAD'})).ok)throw new Error();
     }
   }catch{return toast('Media unavailable. Upload it again before exporting.');}
-  $('summary').textContent=d.name+' · '+(d.sample?'Sample photos and editable example content':'Video cover and three gallery stills')+
-    (d.scene?' · Interactive tour included. Serve over HTTP or HTTPS to use 3D.':'');
+  $('summary').textContent=d.name+' · '+(d.scene?'3D walkthrough with free exploration':
+    d.sample?'3D demo with pre-rendered fallback':'Edited MP4 and three gallery stills');
   $('download').elements.data.value=JSON.stringify(d);$('package').showModal();
 };
 $('download').onsubmit=()=>setTimeout(dialogClose,120);

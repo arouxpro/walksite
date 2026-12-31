@@ -29,7 +29,7 @@
   <form id="settings">
    <div id="setup">
     <section>
-     <div class="row title"><h2>Walkthrough</h2><span class="tag" id="demoLabel">Sample</span></div>
+     <div class="row title"><h2>Walkthrough</h2><span class="tag" id="demoLabel">3D demo</span></div>
      <div id="movieInfo" hidden></div>
      <button type="button" id="drop">
       <span class="upload"><i data-i="upload"></i></span>
@@ -115,7 +115,7 @@
 </dialog>
 <dialog id="scanDialog">
  <div class="row title"><h2>Interactive 3D tour</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
- <p>Visitors can move through your scan from a button on the cover. The video still plays in the background.</p>
+ <p>Your scan loads directly on the cover. Preview the estimated camera path before publishing. Visitors can also choose <strong>Explore in 3D</strong> to move freely.</p>
  <button id="import" class="outline"><i data-i="upload"></i>Import a Gaussian PLY</button>
  <small>Binary little-endian Gaussian splat, up to 1 GiB. A regular mesh won’t work.</small>
  <input id="ply" type="file" accept=".ply" hidden>
@@ -128,7 +128,7 @@
 <dialog id="package">
  <div class="row title"><h2>Export site</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
  <p id="summary"></p>
- <p>Unzip and upload the contents to a static host. This download includes the site and its media. Your original recording and editor settings stay here.</p>
+ <p>Unzip and upload all files together to a static host. Open the hosted URL for 3D. The ZIP includes only the site and its processed media.</p>
  <form method="post" action="/api/export" target="_self" id="download">
   <input type="hidden" name="data"><button class="black"><i data-i="download"></i>Download ZIP</button>
  </form>
