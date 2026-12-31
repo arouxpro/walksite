@@ -13,8 +13,8 @@ import { normalize } from './public/config.js';
 
 const web = join(import.meta.dirname, 'public');
 const videos = ['1.jpg','2.jpg','3.jpg','poster.jpg','hero.mp4'];
-const samples = ['1.jpg','2.jpg','3.jpg','4.jpg','poster.jpg'];
-const resources = ['index.html','app.js','app.css','brand.svg','site.css','site.js','viewer.js','config.js'];
+const samples = ['1.jpg','2.jpg','3.jpg','4.jpg','poster.jpg','street.jpg','room.jpg','bar.jpg','surfaces.jpg','arrival.jpg','walk.mp4'];
+const resources = ['index.html','app.js','app.css','brand.svg','site.css','site.js','viewer.js','trattoria.js','config.js'];
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css',
   '.svg':'image/svg+xml','.jpg':'image/jpeg','.mp4':'video/mp4','.ply':'application/octet-stream'};
 const id = () => randomBytes(16).toString('hex');

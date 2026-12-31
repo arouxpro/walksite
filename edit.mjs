@@ -5,6 +5,8 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const FPS = 30;
+// Bound each scrub seek to one keyframe plus at most nine forward decodes.
+const SEEK_GOP = Math.round(FPS / 3);
 const STRIDE = 5;
 const MAX_FRAMES = 16 * FPS;
 const SAMPLE_W = 128;
@@ -168,7 +170,9 @@ export async function editVideo({ input, dir, signal, onProgress = () => {} }) {
       'trim=start_frame=' + start + ':end_frame=' + end, 'setpts=PTS-STARTPTS',
       'eq=contrast=1.035:saturation=1.055:gamma=1.025', 'unsharp=5:5:0.25:5:5:0',
     ].join(','), '-c:v', 'libx264', '-threads', '4', '-preset', 'veryfast', '-crf', '20',
-    '-maxrate', '6M', '-bufsize', '12M', '-g', '60', '-pix_fmt', 'yuv420p',
+    '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p',
+    // Closed groups can start independently. No B-frames means no reorder delay.
+    '-flags', '+cgop', '-g', String(SEEK_GOP), '-bf', '0',
     ...(hdr ? ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'] : []),
     '-movflags', '+faststart', 'hero.mp4');
 
