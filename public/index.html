@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Walksite Studio</title>
+ <link rel="icon" href="/brand.svg"><link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="mast">
+ <div class="brand"><img src="/brand.svg" width="32" alt="">Walksite</div>
+ <span class="sep"></span>
+ <div class="picker">
+  <button id="projects" aria-expanded="false" aria-controls="list"><span id="projectTitle">Luma Trattoria</span><i data-i="chevron"></i></button>
+  <div id="list" hidden></div>
+ </div>
+ <span class="stretch"></span>
+ <button id="guide" aria-label="Capture guide" class="quiet" title="Capture guide"><i data-i="guide"></i><span>Capture guide</span></button>
+ <button class="outline" id="preview" title="Open preview" aria-label="Open preview"><i data-i="arrowUp"></i><span>Preview</span></button>
+ <button class="black" id="export"><i data-i="download"></i>Export<span class="wide"> site</span></button>
+</header>
+<main>
+ <aside>
+  <nav class="tabs" aria-label="Site editor">
+   <button data-panel="setup" aria-pressed="true"><i data-i="sliders"></i>Setup</button>
+   <button data-panel="copy" aria-pressed="false"><i data-i="type"></i>Content</button>
+   <button data-panel="design" aria-pressed="false"><i data-i="palette"></i>Design</button>
+  </nav>
+  <form id="settings">
+   <div id="setup">
+    <section>
+     <div class="row title"><h2>Walkthrough</h2><span class="tag" id="demoLabel">Sample</span></div>
+     <div id="movieInfo" hidden></div>
+     <button type="button" id="drop">
+      <span class="upload"><i data-i="upload"></i></span>
+      <b id="dropText">Upload walkthrough</b>
+      <small>MP4, MOV or WebM · Up to 3 min</small>
+     </button>
+     <input type="file" id="movie" accept="video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm" hidden>
+     <div id="progress" role="status" hidden>
+      <div class="row"><span class="spin"></span><span id="step"></span><button type="button" id="cancel" class="small">Stop</button></div>
+      <progress id="meter" max="100"></progress>
+     </div>
+     <div class="row scene"><i data-i="cube"></i>Interactive 3D tour
+       <button id="add3d" type="button" class="small" title="3D tour options"><i data-i="plus"></i>Add</button>
+     </div>
+     <p id="notice" role="status" hidden></p>
+    </section>
+    <section>
+     <h2>Business details</h2>
+     <label>Business name<input id="name" placeholder="Restaurant name" required autocomplete="off"></label>
+     <label>Location<div class="inside"><i data-i="pin"></i><input id="location" placeholder="City, state or country" autocomplete="off"></div></label>
+     <label>Category<input id="category" list="businesses" placeholder="Restaurant"></label>
+     <datalist id="businesses"><option>Italian restaurant</option><option>Coffee shop</option><option>Bakery</option><option>Cocktail bar</option><option>Steakhouse</option><option>Pizzeria</option><option>Restaurant</option></datalist>
+    </section>
+    <section>
+     <h2>Visit &amp; reservations</h2>
+     <label>Street address<input id="address" placeholder="Add an address for directions"></label>
+     <label>Hours<textarea id="hours" rows="3" placeholder="Tuesday – Sunday, 5 – 10 pm"></textarea></label>
+     <label>Phone<input id="phone" type="tel" placeholder="Phone number"></label>
+     <label>Booking link<input id="booking" type="url" placeholder="https://"></label>
+    </section>
+   </div>
+   <div id="copy" hidden>
+    <section><h2>Introduction</h2>
+     <label>Cover text<textarea id="headline" rows="3" placeholder="Leave blank to use category and location"></textarea></label>
+     <label>Our story<textarea id="story" rows="7" placeholder="What brings people to your place?"></textarea></label>
+    </section>
+    <section><h2>Menu</h2>
+     <label>Menu items<textarea id="menu" rows="8" placeholder="Burrata | $14&#10;Lemon ravioli | $21"></textarea></label>
+     <small>One dish per line. Separate the price with a vertical bar ( | ).</small>
+     <label>Full menu link<input id="menuLink" type="url" placeholder="https://"></label>
+    </section>
+   </div>
+   <div id="design" hidden>
+    <section><h2>Typography</h2>
+     <div id="fonts"></div>
+    </section>
+    <section><h2>Accent color</h2>
+     <div id="swatches" class="row"></div>
+     <label>Cover shade <output id="shade"></output><input id="dark" type="range" min="10" max="75"></label>
+    </section>
+    <section><h2>Text alignment</h2>
+     <div class="seg"><button type="button" data-align="left"><i data-i="left"></i>Left</button><button type="button" data-align="center"><i data-i="center"></i>Center</button></div>
+    </section>
+   </div>
+  </form>
+  <div class="save"><i data-i="cloud"></i><span id="saved" role="status">Saved on this device</span><button id="new"><i data-i="plus"></i>New site</button></div>
+ </aside>
+ <article>
+  <div class="toolbar">
+   <span id="live"><b></b>Live preview</span>
+   <div class="seg" id="devices">
+    <button id="desktop" aria-pressed="true" title="Desktop view" aria-label="Desktop view"><i data-i="desktop"></i></button>
+    <button id="mobile" aria-pressed="false" title="Mobile view" aria-label="Mobile view"><i data-i="mobile"></i></button>
+   </div>
+   <div class="row tools"><button id="reload" title="Reload preview" aria-label="Reload preview"><i data-i="reload"></i></button>
+    <button id="expand" title="Expand preview" aria-label="Expand preview"><i data-i="expand"></i></button></div>
+  </div>
+  <div id="frame"><iframe title="Restaurant website preview" allow="autoplay"></iframe></div>
+  <div class="foot"><span id="footnote"></span><button id="down"><i data-i="down"></i>Explore site</button></div>
+ </article>
+</main>
+<dialog id="help">
+ <div class="row title"><h2>Capture guide</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
+ <p>Use one steady landscape recording. Aim for 30–90 seconds at 1×, ideally before guests arrive.</p>
+ <ol>
+  <li><strong>Show the storefront.</strong> Start across from the sign. Walk sideways while keeping the entrance in frame.</li>
+  <li><strong>Walk through the door.</strong> Keep the lens level. Let the camera adjust as the light changes.</li>
+  <li><strong>Move left to right inside.</strong> Walk a slow arc around the room. Keep some of the same tables in view from each position.</li>
+  <li><strong>Return from another angle.</strong> For 3D, move around furniture to show its depth. Avoid cuts, zooms, and rapid turns.</li>
+ </ol>
+ <p>Use footage you have permission to share. The local edit removes audio. Review people, signs and screens before export.</p>
+ <button data-close class="black">Got it</button>
+</dialog>
+<dialog id="scanDialog">
+ <div class="row title"><h2>Interactive 3D tour</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
+ <p>Visitors can move through your scan from a button on the cover. The video still plays in the background.</p>
+ <button id="import" class="outline"><i data-i="upload"></i>Import a Gaussian PLY</button>
+ <small>Binary little-endian Gaussian splat, up to 1 GiB. A regular mesh won’t work.</small>
+ <input id="ply" type="file" accept=".ply" hidden>
+ <hr>
+ <h3>Reconstruct from a new video</h3>
+ <p id="kiriNote"></p>
+ <button id="enable" class="outline" hidden>Choose video for KIRI</button>
+ <button id="remove3d" hidden>Remove tour from this site</button>
+</dialog>
+<dialog id="package">
+ <div class="row title"><h2>Export site</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
+ <p id="summary"></p>
+ <p>Unzip and upload the contents to a static host. This download includes the site and its media. Your original recording and editor settings stay here.</p>
+ <form method="post" action="/api/export" target="_self" id="download">
+  <input type="hidden" name="data"><button class="black"><i data-i="download"></i>Download ZIP</button>
+ </form>
+</dialog>
+<dialog id="deleteDialog">
+ <div class="row title"><h2>Delete this site?</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
+ <p>This removes the saved project and its current media from this computer. Downloaded copies are unaffected.</p>
+ <button id="delete" class="black">Delete site</button>
+</dialog>
+<div role="alert" id="toast" hidden></div>
+<script type="module" src="/app.js"></script>
+</body></html>
